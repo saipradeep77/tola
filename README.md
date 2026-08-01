@@ -1,12 +1,12 @@
 # Tola — Marketing Site
 
-Static marketing site for Tola, a full-stack AI automation agency for Irish business.
+Static marketing site for Tola, a paid growth and AI automation agency for Irish business.
 
 ## Stack
 
 Pure HTML + CSS, no build step. Hosted on Vercel.
 
-- `index.html` — main landing page (capability-led, full-stack positioning)
+- `index.html` — main landing page (paid media + AI growth-loop positioning)
 - `solicitors.html` — niche page for Irish law firms
 - `vercel.json` — clean URL config + redirects
 
