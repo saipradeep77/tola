@@ -8,56 +8,57 @@ body{background:#000;font-family:Manrope;color:var(--ink);overflow:hidden}
 #stage{position:absolute;left:0;top:0;width:1080px;height:1920px;overflow:hidden}
 .wide #stage{width:1920px;height:1080px}
 .scene{position:absolute;inset:0;visibility:hidden}
+.scene{isolation:isolate}.vis{z-index:0}.head,.mid{z-index:1}
 .blue{background:var(--blue);color:var(--white)}.paper{background:var(--paper)}.dark{background:var(--ink);color:var(--white)}.lime{background:var(--lime)}
 .head{position:absolute;left:90px;right:90px;top:190px;font-weight:700;font-size:108px;line-height:1.08;letter-spacing:-.05em}
 .wide .head{left:120px;right:auto;width:830px;top:0;height:1080px;display:flex;flex-direction:column;justify-content:center}
 .line{display:block;width:max-content;max-width:100%}
 .hl{background:var(--lime);color:var(--ink);padding:4px 24px 14px;margin:14px 0 0 -14px;rotate:-1deg}
-.hl{white-space:nowrap}.wide .head{font-size:96px}
+.hl{white-space:nowrap;border-radius:14px;box-shadow:0 14px 34px rgba(12,12,50,.2)}.wide .head{font-size:96px}
 .hl.c{background:var(--coral)}
 .vis{position:absolute;left:90px;top:630px;width:900px;height:1060px}
 .wide .vis{left:1010px;top:86px;transform:scale(.857);transform-origin:0 0}
 .mono{font-family:"DM Mono";font-weight:500;text-transform:uppercase;letter-spacing:.05em;font-size:30px}
-.card{border:5px solid var(--ink);border-radius:34px;background:var(--white);color:var(--ink)}
+.card{box-shadow:0 18px 44px rgba(12,12,50,.26),inset 0 2px 0 rgba(255,255,255,.7);border-radius:34px;background:var(--white);color:var(--ink)}
 .mid{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
 .big{font-weight:750;letter-spacing:-.045em}
 svg.art{position:absolute;overflow:visible;left:0;top:0}
 .chip{position:absolute;text-align:center;padding:16px 8px 20px;border-radius:26px}.chip b{display:block;font-size:76px;letter-spacing:-.05em;line-height:1.1}.chip span{font-size:31px;font-weight:600}
-.bub{position:absolute;padding:24px 34px 28px;border:6px solid var(--ink);border-radius:36px;font-size:46px;line-height:1.2;font-weight:650;letter-spacing:-.03em;color:var(--ink);background:var(--white);width:max-content}
-.bub:after{content:"";position:absolute;bottom:-27px;left:var(--tx,90px);width:38px;height:38px;background:inherit;border:6px solid var(--ink);border-top:0;border-left:0;transform:rotate(45deg) skew(12deg,12deg)}
+.bub{position:absolute;padding:24px 34px 28px;border-radius:40px;box-shadow:0 18px 44px rgba(12,12,50,.28);font-size:46px;line-height:1.2;font-weight:650;letter-spacing:-.03em;color:var(--ink);background:var(--white);width:max-content}
+.bub:after{content:"";position:absolute;bottom:-17px;left:var(--tx,90px);width:38px;height:38px;border-radius:0 0 8px 0;background:inherit;transform:rotate(45deg) skew(12deg,12deg)}
 #w4{padding-bottom:420px}.wide #w4{padding-bottom:300px;font-size:112px!important}
 #cta{padding-bottom:470px}.wide #cta{padding-bottom:70px}
 </style></head><body><div id="stage">
-<section class="scene blue" data-s="0" data-e="4.4"><div class="head"><span class="line" data-in="-1">Dara’s phone<br>is ringing.</span><span class="line hl" data-in="1.7">Dara’s hands<br>are full.</span></div><div class="vis"><svg class="art" id="a1" width="900" height="1060"></svg></div></section>
+<section class="scene blue" data-s="0" data-e="6.6"><div class="head"><span class="line" data-in="-1">Dara’s phone<br>is ringing.</span><span class="line hl" data-in="5">Dara’s hands<br>are full.</span></div><div class="vis"><svg class="art" id="a1" width="900" height="1060"></svg></div></section>
 
-<section class="scene paper" data-s="4.4" data-e="9.6"><div class="head"><span class="line" data-in="4.7">Aoife’s boiler<br>is dead.</span><span class="line hl c" data-in="6.9">No answer? Next.</span></div><div class="vis"><svg class="art" id="a2" width="900" height="1060"></svg>
- <div class="bub" data-in="7.8" data-fx="pop" style="left:530px;top:88px;--tx:110px">On my way!</div></div></section>
+<section class="scene paper" data-s="6.6" data-e="13"><div class="head"><span class="line" data-in="7.3">Aoife’s boiler<br>is dead.</span><span class="line hl c" data-in="9.6">No answer? Next.</span></div><div class="vis"><svg class="art" id="a2" width="900" height="1060"></svg>
+ <div class="bub" data-in="11.9" data-fx="pop" style="left:530px;top:88px;--tx:110px">On my way!</div></div></section>
 
-<section class="scene dark" data-s="9.6" data-e="17.6"><div class="head"><span class="line" data-in="9.9">Those calls<br>add up.</span><span class="line mono" data-in="10.2" style="font-size:30px;color:#b9bbb2;margin-top:30px;letter-spacing:.02em">Example. Swap in your numbers.</span></div>
+<section class="scene dark" data-s="13" data-e="23.8"><div class="head"><span class="line" data-in="13.4">Those calls<br>add up.</span><span class="line mono" data-in="13.8" style="font-size:30px;color:#b9bbb2;margin-top:30px;letter-spacing:.02em">Example. Swap in your numbers.</span></div>
  <div class="vis"><svg class="art" id="a3" width="900" height="1060"></svg>
- <div class="card chip" data-in="10.5" data-fx="pop" style="left:0;width:286px;top:0"><b>5</b><span>missed a week</span></div>
- <div class="card chip" data-in="11.4" data-fx="pop" style="left:307px;width:286px;top:0"><b>1 in 4</b><span>would book</span></div>
- <div class="card chip" data-in="12.3" data-fx="pop" style="left:614px;width:286px;top:0"><b>€400</b><span>average job</span></div>
- <div class="card" data-in="13.3" data-fx="pop" style="position:absolute;top:190px;left:0;right:0;height:210px;background:var(--coral);display:flex;align-items:center;justify-content:space-between;padding:0 44px"><span class="big" id="cnt" style="font-size:158px;letter-spacing:-.06em;font-variant-numeric:tabular-nums">€0</span><span class="big" style="font-size:50px;line-height:1.1;text-align:right">lost<br>a year</span></div></div></section>
+ <div class="card chip" data-in="14.4" data-fx="pop" style="left:0;width:286px;top:0"><b>5</b><span>missed a week</span></div>
+ <div class="card chip" data-in="16" data-fx="pop" style="left:307px;width:286px;top:0"><b>1 in 4</b><span>would book</span></div>
+ <div class="card chip" data-in="17.6" data-fx="pop" style="left:614px;width:286px;top:0"><b>€400</b><span>average job</span></div>
+ <div class="card" data-in="19.2" data-fx="pop" style="position:absolute;top:190px;left:0;right:0;height:210px;background:var(--coral);display:flex;align-items:center;justify-content:space-between;padding:0 44px"><span class="big" id="cnt" style="font-size:158px;letter-spacing:-.06em;font-variant-numeric:tabular-nums">€0</span><span class="big" style="font-size:50px;line-height:1.1;text-align:right">lost<br>a year</span></div></div></section>
 
-<section class="scene lime" data-s="17.6" data-e="20.4"><div class="mid big" id="w4" style="font-size:136px;line-height:1.08;letter-spacing:-.055em"><span class="line" data-in="17.8">What if every</span><span class="line" data-in="18.1">call got</span><span class="line" data-in="18.5" data-fx="pop" style="background:var(--ink);color:var(--lime);padding:6px 40px 20px;margin-top:20px;rotate:-2deg">answered?</span></div><svg class="art full" id="a4"></svg></section>
+<section class="scene lime" data-s="23.8" data-e="27"><div class="mid big" id="w4" style="font-size:136px;line-height:1.08;letter-spacing:-.055em"><span class="line" data-in="24.4">What if every</span><span class="line" data-in="25.1">call got</span><span class="line" data-in="25.8" data-fx="pop" style="background:var(--ink);color:var(--lime);padding:6px 40px 20px;margin-top:20px;border-radius:26px;rotate:-2deg">answered?</span></div><svg class="art full" id="a4"></svg></section>
 
-<section class="scene blue" data-s="20.4" data-e="30"><div class="head"><span class="line" data-in="20.7">An AI assistant<br>picks up.</span><span class="line hl" data-in="21.2">Every time.</span></div><div class="vis"><svg class="art" id="a5" width="900" height="1060"></svg>
- <div class="bub" data-in="21.7" data-out="23.2" data-fx="pop" style="right:0;top:120px;--tx:290px">Hi, I’m Dara’s AI<br>assistant. How can I help?</div>
- <div class="bub" data-in="23.3" data-out="24.8" data-fx="pop" style="left:0;top:120px;--tx:170px">My boiler’s dead.<br>Can someone come?</div>
- <div class="bub" data-in="24.9" data-out="26.3" data-fx="pop" style="right:0;top:120px;--tx:200px">Tomorrow at 10?<br>I can book it now.</div>
- <div class="bub" data-in="26.4" data-fx="pop" style="left:0;top:170px;--tx:170px">Yes! Brilliant.</div>
- <div class="card" data-in="27.3" data-fx="pop" style="position:absolute;left:60px;right:60px;top:880px;height:180px;background:var(--lime);display:flex;align-items:center;gap:30px;padding:0 38px"><svg width="100" viewBox="0 0 48 48"><circle cx="24" cy="24" r="22" fill="#fbfaf5" stroke="#151713" stroke-width="2.6"/><path d="M14 25l7 7 14-15" fill="none" stroke="#151713" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg><div><div class="big" style="font-size:54px;line-height:1.15">Booked for 10:00</div><div style="font-size:36px;font-weight:600">Details texted to Dara</div></div></div></div></section>
+<section class="scene blue" data-s="27" data-e="37.2"><div class="head"><span class="line" data-in="27.4">An AI assistant<br>picks up.</span><span class="line hl" data-in="28.3">Every time.</span></div><div class="vis"><svg class="art" id="a5" width="900" height="1060"></svg>
+ <div class="bub" data-in="28.9" data-out="30.5" data-fx="pop" style="right:0;top:120px;--tx:290px">Hi, I’m Dara’s AI<br>assistant. How can I help?</div>
+ <div class="bub" data-in="30.6" data-out="31.9" data-fx="pop" style="left:0;top:120px;--tx:170px">My boiler’s dead.<br>Can someone come?</div>
+ <div class="bub" data-in="32" data-out="33.3" data-fx="pop" style="right:0;top:120px;--tx:200px">Tomorrow at 10?<br>I can book it now.</div>
+ <div class="bub" data-in="33.4" data-fx="pop" style="left:0;top:170px;--tx:170px">Yes! Brilliant.</div>
+ <div class="card" data-in="34.3" data-fx="pop" style="position:absolute;left:60px;right:60px;top:880px;height:180px;background:var(--lime);display:flex;align-items:center;gap:30px;padding:0 38px"><svg width="100" viewBox="0 0 48 48"><circle cx="24" cy="24" r="22" fill="#fbfaf5" stroke="#151713" stroke-width="2.6"/><path d="M14 25l7 7 14-15" fill="none" stroke="#151713" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg><div><div class="big" style="font-size:54px;line-height:1.15">Booked for 10:00</div><div style="font-size:36px;font-weight:600">Details texted to Dara</div></div></div></div></section>
 
-<section class="scene paper" data-s="30" data-e="34.2"><div class="head"><span class="line" data-in="30.2">Dara stays<br>on the job.</span><span class="line hl" data-in="30.9">Calls get handled.</span></div><div class="vis"><svg class="art" id="a6" width="900" height="1060"></svg>
- <div class="bub" data-in="31" data-fx="pop" style="left:-10px;top:490px;font-size:38px;--tx:90px;background:var(--lime)">New booking<br>Aoife, 10:00</div><div id="chips"></div></div></section>
+<section class="scene blue" data-s="37.2" data-e="43.2"><div class="head"><span class="line" data-in="37.5">Dara stays<br>on the job.</span><span class="line hl" data-in="41.3">Calls get handled.</span></div><div class="vis"><svg class="art" id="a6" width="900" height="1060"></svg>
+ <div class="bub" data-in="38.5" data-fx="pop" style="left:-10px;top:490px;font-size:38px;--tx:90px;background:var(--lime)">New booking<br>Aoife, 10:00</div><div id="chips"></div></div></section>
 
-<section class="scene blue" data-s="34.2" data-e="40"><svg class="art full" id="a7"></svg><div class="mid" id="cta">
- <div data-in="34.400" data-fx="pop" style="display:flex;align-items:center;gap:26px;font-weight:700;font-size:76px;letter-spacing:-.05em"><svg width="116" viewBox="0 0 48 48"><circle cx="24" cy="24" r="24" fill="#151713"/><path d="M15 21q9-7 18 0M24 18.500V37" stroke="#d8ff52" stroke-width="3" fill="none" stroke-linecap="round"/></svg>tola</div>
- <div class="big" data-in="34.700" style="font-size:84px;line-height:1.1;margin-top:70px">We set this up<br>for your business.</div>
- <div class="big" data-in="35.400" data-fx="pop" style="font-size:210px;line-height:1;background:var(--lime);color:var(--ink);padding:16px 64px 48px;margin-top:64px;rotate:-2deg;border:6px solid var(--ink)">tola.ie</div>
- <div data-in="36.200" style="font-size:50px;font-weight:600;margin-top:76px;letter-spacing:-.02em">Get in touch. Book a discovery call.</div>
- <div class="mono" data-in="36.600" style="font-size:36px;margin-top:22px;text-transform:none;letter-spacing:0">hello@tola.ie</div>
+<section class="scene blue" data-s="43.2" data-e="51"><svg class="art full" id="a7"></svg><div class="mid" id="cta">
+ <div data-in="44.2" data-fx="pop" style="display:flex;align-items:center;gap:26px;font-weight:700;font-size:76px;letter-spacing:-.05em"><svg width="116" viewBox="0 0 48 48"><circle cx="24" cy="24" r="24" fill="#151713"/><path d="M15 21q9-7 18 0M24 18.500V37" stroke="#d8ff52" stroke-width="3" fill="none" stroke-linecap="round"/></svg>tola</div>
+ <div class="big" data-in="43.6" style="font-size:84px;line-height:1.1;margin-top:70px">We set this up<br>for your business.</div>
+ <div class="big" data-in="45.4" data-fx="pop" style="font-size:210px;line-height:1;background:var(--lime);color:var(--ink);padding:16px 64px 48px;margin-top:64px;rotate:-2deg;border-radius:36px;box-shadow:0 26px 60px rgba(12,12,60,.4)">tola.ie</div>
+ <div data-in="46.7" style="font-size:50px;font-weight:600;margin-top:76px;letter-spacing:-.02em">Get in touch. Book a discovery call.</div>
+ <div class="mono" data-in="47.1" style="font-size:36px;margin-top:22px;text-transform:none;letter-spacing:0">hello@tola.ie</div>
 </div></section>
 </div>
 <script src="characters.js"></script>

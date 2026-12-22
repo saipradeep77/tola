@@ -1,55 +1,94 @@
-// Tiny character rig: every pose is a pure function of its parameters, drawn as SVG.
-const INK='#151713',PAPER='#f3f1e8',WHITE='#fbfaf5',LIME='#d8ff52',BLUE='#5757ff',CORAL='#ff735c';
-const st=(w=6)=>`stroke="${INK}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"`;
-// two-bone limb with inverse kinematics from S to H
-function limb([sx,sy],[hx,hy],l,bend,w,c1,c2){
- let dx=hx-sx,dy=hy-sy,d=Math.hypot(dx,dy)||1;const m=2*l-2;if(d>m){dx*=m/d;dy*=m/d;hx=sx+dx;hy=sy+dy;d=m}
- const h=Math.sqrt(l*l-d*d/4)*bend,ex=sx+dx/2-dy/d*h,ey=sy+dy/2+dx/d*h,
- a=`M${sx} ${sy}L${ex} ${ey}`,b=`M${ex} ${ey}L${hx} ${hy}`,p=(q,c,k)=>`<path d="${q}" fill="none" stroke="${c}" stroke-width="${k}" stroke-linecap="round" stroke-linejoin="round"/>`;
- return{svg:p(a+b.replace('M','L'),INK,w+12)+p(b,c2,w)+p(a,c1,w),h:[hx,hy]}}
-const LOOKS={
- dara:{skin:'#f2b896',shirt:WHITE,trs:'#3a3d8f',over:'#ff9f43',hair:'#a8481f',cap:LIME,beard:1},
- aoife:{skin:'#c98a62',shirt:CORAL,trs:'#2f3a5f',hair:'#2a1a17',bun:1},
- rival:{skin:'#f6cbb0',shirt:'#9fd8cb',trs:'#55584f',hair:'#5a4632',tash:1}};
-/* o: x, floor, s, look[x,y], tilt, smile -1..1, open 0..1, brow (up +), angry, L/R hand [x,y] local to the hips,
-   bL/bR elbow bend, held (svg at right hand), heldL, feet [[x,y],[x,y]], bob, scarf, blinkAt */
+// Character rig. Every pose is a pure function of its parameters, drawn as shaded SVG (light from upper left).
+const INK='#151713',WHITE='#fbfaf5',LIME='#d8ff52',BLUE='#5757ff',CORAL='#ff735c';
+const HIP=236; // hip height above the floor, in local units
+let _id=0;const uid=()=>'g'+(_id++),resetIds=()=>{_id=0};
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),f1=x=>x.toFixed(1);
+const lin=(x1,y1,x2,y2,...cs)=>{const id=uid();return[`<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="${f1(x1)}" y1="${f1(y1)}" x2="${f1(x2)}" y2="${f1(y2)}">${cs.map((c,i)=>`<stop offset="${i/(cs.length-1)}" stop-color="${c}"/>`).join('')}</linearGradient>`,`url(#${id})`]};
+const rad=(x,y,r,...cs)=>{const id=uid();return[`<radialGradient id="${id}" gradientUnits="userSpaceOnUse" cx="${f1(x)}" cy="${f1(y)}" r="${f1(r)}">${cs.map((c,i)=>{const[k,o]=Array.isArray(c)?c:[c,1];return`<stop offset="${i/(cs.length-1)}" stop-color="${k}" stop-opacity="${o}"/>`}).join('')}</radialGradient>`,`url(#${id})`]};
+// colours are [light, base, shade]
+const PAL={
+ dara:{skin:['#ffd3b5','#f3b28d','#d98a68'],hair:['#d9672f','#b3481d','#7f2e12'],top:['#fffdf6','#f1ece0','#cfc6b6'],pants:['#ff9b4a','#ee7b2c','#c4581a'],shoe:['#6b4a35','#4a3226','#2e1e18'],iris:'#4d8a7a'},
+ aoife:{skin:['#e2a47c','#c98560','#a26043'],hair:['#6b3a2c','#43211b','#26110f'],top:['#ff9a86','#f9705a','#cf4a3f'],pants:['#4f6296','#384a7c','#26335c'],shoe:['#fff6ea','#eaded0','#c0b1a2'],iris:'#7a4a22'},
+ rival:{skin:['#ffdcc6','#f0bd9e','#d2947a'],hair:['#8a6a4c','#5f4632','#3d2c20'],top:['#6fc9b8','#3fa796','#277a70'],pants:['#6c7280','#4c5260','#343945'],shoe:['#51443c','#392e28','#221b18'],iris:'#4a6a9a'}};
+// tapered segment, shaded across its width
+function taper(ax,ay,bx,by,ra,rb,c){
+ const dx=bx-ax,dy=by-ay,d=Math.hypot(dx,dy)||1;let nx=-dy/d,ny=dx/d;if(nx*-.6+ny*-.8<0){nx=-nx;ny=-ny}
+ const r=Math.max(ra,rb),[g,u]=lin(ax+nx*r,ay+ny*r,ax-nx*r,ay-ny*r,c[0],c[1],c[1],c[2]);
+ return g+`<g fill="${u}"><path d="M${f1(ax+nx*ra)} ${f1(ay+ny*ra)}L${f1(bx+nx*rb)} ${f1(by+ny*rb)}L${f1(bx-nx*rb)} ${f1(by-ny*rb)}L${f1(ax-nx*ra)} ${f1(ay-ny*ra)}z"/><circle cx="${f1(ax)}" cy="${f1(ay)}" r="${ra}"/><circle cx="${f1(bx)}" cy="${f1(by)}" r="${rb}"/></g>`}
+function ik([sx,sy],[hx,hy],l,bend){let dx=hx-sx,dy=hy-sy,d=Math.hypot(dx,dy)||1;const m=2*l-1;if(d>m){hx=sx+dx*m/d;hy=sy+dy*m/d;dx=hx-sx;dy=hy-sy;d=m}
+ const h=Math.sqrt(l*l-d*d/4)*bend;return{e:[sx+dx/2-dy/d*h,sy+dy/2+dx/d*h],h:[hx,hy]}}
+// hand drawn pointing up (-y); side = which way the thumb goes
+function hand([x,y],ang,c,kind,side,s=1){
+ const [g,u]=lin(-18,-20,18,18,c[0],c[1],c[2]),cap=(x1,y1,x2,y2,w)=>`<path d="M${x1} ${y1}L${x2} ${y2}" stroke="${u}" stroke-width="${w}" stroke-linecap="round"/>`,ln=d=>`<path d="${d}" fill="none" stroke="${c[2]}" stroke-width="2.2" stroke-linecap="round" opacity=".75"/>`;
+ let q;
+ if(kind==='open')q=cap(-10,-14,-17,-40,9.5)+cap(-3.500,-16,-6,-47,10)+cap(4,-16,6,-46,10)+cap(11,-13,16,-38,9)+cap(12,4,27,-13,11)+`<rect x="-16.500" y="-22" width="33" height="38" rx="14" fill="${u}"/>`+ln('M-8 2q8 6 15 0');
+ else if(kind==='fist')q=`<rect x="-19" y="-22" width="38" height="35" rx="14" fill="${u}"/>`+ln('M-9-21v13M0-22v14M9-21v13')+cap(-10,-2,8,-4,12)+ln('M-12 5q12 1 22-4');
+ else q=`<path d="M-15 8Q-19-14-12-28Q-6-38 4-37Q15-34 15-16Q17 4 12 12Q0 18-15 8z" fill="${u}"/>`+ln('M-3-34q-3 9-2 17M5-35q-1 9 0 18')+cap(12,2,20,-14,10);
+ return `<g transform="translate(${f1(x)} ${f1(y)}) rotate(${f1(ang)}) scale(${side*s} ${s})">${g}${q}</g>`}
+function arm(S,H,bend,c,o){
+ const k=clamp((H[1]+214)/60,-1,1),{e,h}=ik(S,H,104,bend*k),ang=Math.atan2(h[0]-e[0],-(h[1]-e[1]))*180/Math.PI,m=o.sleeve,p=[e[0]+(h[0]-e[0])*m,e[1]+(h[1]-e[1])*m];
+ const q=[e[0]+(h[0]-e[0])*(m+.07),e[1]+(h[1]-e[1])*(m+.07)];
+ return{h,ang,svg:(m<.8?taper(...e,...h,17,12,c.skin):'')+taper(...S,...e,27,21,c.top)+taper(...e,...p,21,m<.8?19.5:16,c.top)+taper(...p,...q,m<.8?21.500:17.500,m<.8?21.500:17.500,[c.top[1],c.top[1],c.top[2]])}}
+function leg(hx,f,c,bend){const{e,h}=ik([hx,-8],[f[0],f[1]-26],108,bend);
+ const [g,u]=lin(f[0],f[1]-34,f[0],f[1],c.shoe[0],c.shoe[1],c.shoe[2]);
+ return g+taper(hx,-8,...e,33,24,c.pants)+taper(...e,...h,24,19,c.pants)+`<path d="M${h[0]-21} ${h[1]-6}h42v14q24 4 30 19H${h[0]-23}q-4-18 2-33z" fill="${u}"/><path d="M${h[0]-24} ${h[1]+20}h77q2 7-4 7H${h[0]-20}q-5 0-4-7z" fill="${c.shoe[2]}"/>`}
+/* o: x, floor, s, off, look[x,y], tilt, lean, bob, smile -1..1, open 0..1, brow (up +), angry, wide,
+   L/R hand targets (local to the hips), bL/bR elbow bend, hL/hR hand kind, held/heldL svg, frontL, feet, scarf, hold */
 function person(who,t,o){
- const c=LOOKS[who],{s=1,look=[0,0],tilt=0,smile=.6,open=0,brow=0,angry=0,L=[-125,-20],R=[125,-20],bL=1,bR=-1,held='',heldL='',feet=[[-42,178],[42,178]],bob=0,lean=0}=o;
- const y=o.floor-190*s+bob*s,[lx,ly]=look,blink=((t+(o.off||0))%2.9)<.11?.08:1;
- const legs=[[-36,feet[0],1],[36,feet[1],-1]].map(([hx,f,b])=>limb([hx,-14],[f[0],f[1]-bob],100,b*.25,50,c.trs,c.trs).svg+`<path d="M${f[0]-32} ${f[1]+14-bob}q0-34 32-34t42 34z" fill="${INK}" ${st(6)}/>`).join('');
- // raised hands swing the elbow outwards
- const fl=h=>Math.max(-1,Math.min(1,(h[1]+230)/60)),aL=limb([-74,-196],L,112,bL*fl(L),42,c.shirt,c.skin),aR=limb([74,-196],R,112,bR*fl(R),42,c.shirt,c.skin);
- const hand=([x,y],th)=>`<circle cx="${x}" cy="${y}" r="27" fill="${c.skin}" ${st()}/>`+(th?`<path d="M${x} ${y-14}v${-34*th}" stroke="${INK}" stroke-width="30" stroke-linecap="round"/><path d="M${x} ${y-10}v${-34*th-4}" stroke="${c.skin}" stroke-width="18" stroke-linecap="round"/>`:'');
- const at=([x,y],q)=>q?`<g transform="translate(${x} ${y})">${q}</g>`:'';
- const armL=aL.svg+at(aL.h,heldL)+hand(aL.h,o.thumbL),armR=aR.svg+at(aR.h,held)+hand(aR.h,o.thumb);
- const torso=`<path d="M-78 -170q0-54 54-54h48q54 0 54 54V-8q0 22-22 22H-56q-22 0-22-22z" fill="${c.shirt}" ${st()}/>`+
-  (c.over?`<path d="M-78 -70h26v-64h104v64h26V-8q0 22-22 22H-56q-22 0-22-22z" fill="${c.over}" ${st()}/><path d="M-46-134L-54-216M46-134L54-216" stroke="${INK}" stroke-width="28"/><path d="M-46-134L-54-214M46-134L54-214" stroke="${c.over}" stroke-width="16"/><rect x="-27" y="-104" width="54" height="42" rx="8" fill="${c.over}" ${st(5)}/>`:'');
- const eye=x=>`<g transform="translate(${x+lx*13} ${-346+ly*9}) scale(1 ${blink})"><ellipse rx="${o.wide?14:10}" ry="${o.wide?18:14}" fill="${o.wide?WHITE:INK}" ${o.wide?st(4):''}/>${o.wide?`<circle cx="${lx*5}" cy="${ly*6}" r="8" fill="${INK}"/>`:`<circle cx="3" cy="-5" r="3.500" fill="${WHITE}"/>`}</g>`+
-  `<path d="M${x-19+lx*13} ${-380-brow*16+ly*9+(x<0?-1:1)*angry*10}L${x+19+lx*13} ${-380-brow*16+ly*9+(x<0?1:-1)*angry*10}" ${st(8)} style="stroke:${c.hair}"/>`;
- const mx=lx*15,my=-292+ly*9,k=smile*20,mouth=open>.05?`<path d="M${mx-25} ${my-4}Q${mx} ${my-4+(smile<0?-14:4)} ${mx+25} ${my-4}Q${mx+20} ${my+12+open*30} ${mx} ${my+12+open*30}T${mx-25} ${my-4}z" fill="#7a1f2b" ${st(5)}/>`:`<path d="M${mx-25} ${my-k*.4}Q${mx} ${my+k} ${mx+25} ${my-k*.4}" fill="none" ${st(6)}/>`;
- const back=c.bun?`<circle cx="4" cy="-452" r="40" fill="${c.hair}" ${st()}/><path d="M-98-340q0-108 98-108t98 108q4 60-14 86H-84q-18-26-14-86z" fill="${c.hair}" ${st()}/>`:'';
- const head=`<g transform="rotate(${tilt} 0 -240)">${back}<path d="M-24-262h48v46q-24 18-48 0z" fill="${c.skin}" ${st()}/>
-  <circle cx="-86" cy="-332" r="19" fill="${c.skin}" ${st()}/><circle cx="86" cy="-332" r="19" fill="${c.skin}" ${st()}/>
-  <path d="M-86-350q0-84 86-84t86 84v32q0 80-86 80t-86-80z" fill="${c.skin}" ${st()}/>
-  ${c.beard?`<path d="M-86-338q14 20 26 18 28-22 ${60+mx*.6}-16 q34-6 60 16 12 2 26-18v20q0 88-86 88t-86-88z" fill="${c.hair}" ${st()}/><ellipse cx="${mx}" cy="${my+3}" rx="35" ry="${15+open*17}" fill="${c.skin}"/>`:''}
-  ${c.bun?`<path d="M-88-342q4-96 88-96t88 96q-34-10-52-50-46 42-124 50z" fill="${c.hair}" ${st()}/>`:''}
-  ${c.cap?`<g transform="translate(0 -20)"><path d="M-92-376q0-82 92-82t92 82z" fill="${c.cap}" ${st()}/><path d="M${-96+lx*10}-376q96-30 ${192} 0 6 20-14 20-82-20-164 0-20 0-14-20z" fill="${c.cap}" ${st()}/></g>`:''}
-  ${c.tash?`<path d="M-90-352q-6-96 92-98 96 4 88 98-22-14-28-46-70 14-124-6-10 30-28 52z" fill="${c.hair}" ${st()}/>`:''}
-  ${eye(-34)}${eye(34)}<path d="M${lx*20-3} ${-334+ly*9}q15 12 0 20" fill="none" ${st(5)}/>${mouth}
-  ${c.tash?`<path d="M${mx-42} ${my-10}q20-22 42-8 22-14 42 8-22 12-42 2-20 10-42-2z" fill="${c.hair}" ${st(4)}/>`:''}
-  <circle cx="${-56+lx*8}" cy="-306" r="12" fill="${CORAL}" opacity="${c.beard?0:.45}"/><circle cx="${56+lx*8}" cy="-306" r="12" fill="${CORAL}" opacity="${c.beard?0:.45}"/></g>`;
- const scarf=o.scarf?`<path d="M-66-246q66 34 132 0l8 36q-74 40-148 0z" fill="${BLUE}" ${st()}/><path d="M26-206l40-10 12 96-42 6z" fill="${BLUE}" ${st()}/>`:'';
- return `<g transform="translate(${o.x} ${y}) scale(${s})">${legs}<g transform="rotate(${lean})">${o.frontL?'':armL}${torso}${head}${scarf}${o.frontL?armL:''}${armR}</g></g>`}
-// Tola's assistant: the brand's lime circle, with a headset
-function bot(t,o){const{x,y,s=1,look=[0,0],open=0,wave=0,happy=0}=o,b=Math.sin(t*2.6)*12,[lx,ly]=look,bl=((t+1)%3.3)<.11?.1:1;
- const R=wave?[178,-70+Math.sin(t*11)*34]:[158,62+Math.sin(t*2.6+1)*8],arm=(a,z)=>`<path d="M${a} 40L${z}" stroke="${INK}" stroke-width="34" stroke-linecap="round"/><path d="M${a} 40L${z}" stroke="${LIME}" stroke-width="22" stroke-linecap="round"/><circle cx="${z.split(' ')[0]}" cy="${z.split(' ')[1]}" r="24" fill="${WHITE}" ${st()}/>`;
- const eye=q=>happy?`<path d="M${q-17+lx*14} ${-12+ly*8}q17-26 34 0" fill="none" ${st(9)}/>`:`<g transform="translate(${q+lx*14} ${-18+ly*8}) scale(1 ${bl})"><ellipse rx="13" ry="20" fill="${INK}"/><circle cx="4" cy="-8" r="5" fill="${WHITE}"/></g>`;
- return (o.shadow?`<ellipse cx="${x}" cy="${o.shadow}" rx="${(100+b*1.5)*s}" ry="${15*s}" fill="${INK}" opacity=".28"/>`:'')+`<g transform="translate(${x} ${y+b}) scale(${s}) rotate(${Math.sin(t*1.7)*3})">${arm(-112,'-158 '+(62+Math.sin(t*2.6)*8))}${arm(112,R.join(' '))}
- <circle r="134" fill="${LIME}" ${st()}/><circle r="112" fill="none" stroke="${INK}" stroke-width="4" stroke-dasharray="13 12" opacity=".25" transform="rotate(${t*14})"/>
- <path d="M-138-14a138 138 0 0 1 276 0" fill="none" stroke="${INK}" stroke-width="20"/><rect x="-164" y="-34" width="44" height="82" rx="20" fill="${CORAL}" ${st()}/><rect x="120" y="-34" width="44" height="82" rx="20" fill="${CORAL}" ${st()}/>
- <path d="M-142 48q0 60 74 62" fill="none" ${st(9)}/><circle cx="-62" cy="109" r="13" fill="${INK}"/>${eye(-42)}${eye(42)}
- ${open>.05?`<path d="M${lx*14-28} 36h56q-2 ${20+open*34}-28 ${20+open*34}T${lx*14-28} 36z" fill="#7a1f2b" ${st(5)}/>`:`<path d="M${lx*14-28} 38q28 30 56 0" fill="none" ${st(8)}/>`}</g>`}
-const mobile=(scr=LIME,r=0)=>`<g transform="rotate(${r})"><rect x="-29" y="-56" width="58" height="108" rx="13" fill="${INK}" ${st(4)}/><rect x="-21" y="-46" width="42" height="84" rx="5" fill="${scr}"/></g>`;
-const wrench=`<g transform="rotate(35)"><rect x="-11" y="-20" width="22" height="140" rx="11" fill="#c9ccd6" ${st()}/><path d="M-32-66l18 0v28h28v-28l18 0q12 58-32 62-44-4-32-62z" fill="#c9ccd6" ${st()}/></g>`;
-const toolbox=(x,y)=>`<g transform="translate(${x} ${y})"><path d="M-44-118v-30q0-14 14-14h60q14 0 14 14v30" fill="none" stroke="${INK}" stroke-width="16"/><rect x="-100" y="-118" width="200" height="118" rx="14" fill="${CORAL}" ${st()}/><path d="M-100-70h200" ${st()}/><rect x="-20" y="-84" width="40" height="30" rx="5" fill="${WHITE}" ${st(5)}/></g>`;
-const pipe=`<g><path d="M860 190H700q-40 0-40 40V900" fill="none" stroke="${INK}" stroke-width="68"/><path d="M860 190H700q-40 0-40 40V900" fill="none" stroke="#c9ccd6" stroke-width="56"/><rect x="838" y="138" width="34" height="104" rx="8" fill="#8d92a5" ${st()}/><rect x="612" y="512" width="96" height="74" rx="10" fill="#8d92a5" ${st()}/><rect x="606" y="866" width="108" height="36" rx="8" fill="#8d92a5" ${st()}/></g>`;
+ const c=PAL[who],{s=1,look=[0,0],tilt=0,smile=.6,open=0,brow=0,angry=0,L=[-92,-6],R=[92,-6],bL=1,bR=-1,held='',heldL='',feet=[[-30,HIP],[30,HIP]],bob=0,lean=0,off=0,wide=0}=o;
+ const y=o.floor-HIP*s+bob*s,[lx,ly]=look,T=t+off,bl=(T%3.4)<.13?Math.abs((T%3.4)-.065)/.065:1,br=Math.sin(T*2.1)*1.6; // breathing
+ const legs=leg(-26,[feet[0][0],feet[0][1]-bob],c,-.12)+leg(26,[feet[1][0],feet[1][1]-bob],c,.12);
+ const sl=who==='dara'?.12:.86,SY=-186+br,aL=arm([-56,SY],L,bL,c,{sleeve:sl}),aR=arm([56,SY],R,bR,c,{sleeve:sl});
+ const at=([x,y],q)=>q?`<g transform="translate(${f1(x)} ${f1(y)})">${q}</g>`:'';
+ const armL=aL.svg+at(aL.h,heldL)+hand(aL.h,aL.ang+(o.wL||0),c.skin,o.hL||'rest',1),armR=aR.svg+at(aR.h,held)+hand(aR.h,aR.ang+(o.wR||0),c.skin,o.hR||'rest',-1);
+ // torso
+ const [tg,tu]=lin(-80,-200,80,-20,c.top[0],c.top[1],c.top[1],c.top[2]),B=`M-34 ${-212+br}Q-80 ${-208+br}-82 ${-176+br}Q-74-90-62-30Q-62 12-52 14H52Q62 12 62-30Q74-90 82 ${-176+br}Q80 ${-208+br} 34 ${-212+br}Q0 ${-196+br}-34 ${-212+br}z`;
+ let torso=tg+`<path d="${B}" fill="${tu}"/>`;
+ if(who==='dara'){const [g,u]=lin(-60,-130,60,20,c.pants[0],c.pants[1],c.pants[1],c.pants[2]);
+  torso+=g+`<path d="M-68-66Q-52-80-46-128Q0-138 46-128Q52-80 68-66Q62-20 62 14Q0 30-62 14Q-62-20-68-66z" fill="${u}"/><path d="M-43-126Q-48-170-40-206M43-126Q48-170 40-206" stroke="${c.pants[1]}" stroke-width="17" fill="none"/><path d="M-37-126Q-42-168-35-206M49-126Q54-168 46-206" stroke="${c.pants[2]}" stroke-width="3" fill="none" opacity=".5"/>
+  <circle cx="-41" cy="-118" r="6.500" fill="#ffe2a8"/><circle cx="41" cy="-118" r="6.500" fill="#ffe2a8"/><path d="M-26-96h52v30q0 14-26 16-26-2-26-16z" fill="${c.pants[1]}" stroke="${c.pants[2]}" stroke-width="2.500"/><path d="M-26-84h52" stroke="${c.pants[2]}" stroke-width="2" stroke-dasharray="5 4"/><path d="M10-106v26" stroke="${LIME}" stroke-width="7" stroke-linecap="round"/><path d="M-60-30q26 12 56 6M0 20v-26" stroke="${c.pants[2]}" stroke-width="2.500" fill="none" opacity=".5"/><path d="M-26 ${-207+br}Q0 ${-186+br} 26 ${-207+br}" stroke="${c.top[2]}" stroke-width="7" fill="none"/>`}
+ if(who==='aoife'){torso+=`<g stroke="${c.top[2]}" stroke-width="2.600" opacity=".42" fill="none">${[-50,-25,0,25,50].map(x=>`<path d="M${x*1.15} ${-180+Math.abs(x)*.1}q${x*-.2} 90 ${x*-.12} 166"/>`).join('')}</g><path d="M-62-14Q0 0 62-14L60 14Q0 28-60 14z" fill="${c.top[1]}"/><g stroke="${c.top[2]}" stroke-width="3" opacity=".6">${[-48,-36,-24,-12,0,12,24,36,48].map(x=>`<path d="M${x}-8v26"/>`).join('')}</g>`}
+ if(who==='rival'){torso+=`<path d="M0-198V16" stroke="${c.top[2]}" stroke-width="3"/><path d="M-36-210L-4-186-22-160zM36-210L4-186 22-160z" fill="${c.top[0]}"/><rect x="20" y="-146" width="36" height="22" rx="5" fill="${WHITE}"/><path d="M26-135h24" stroke="${c.top[2]}" stroke-width="3"/><path d="M-52-60h30M22-60h30" stroke="${c.top[2]}" stroke-width="3" stroke-linecap="round"/>`}
+ // head
+ const ex=lx*9,ey=ly*6,HY=-292,sk=c.skin,hr=c.hair,[hg,hu]=rad(-22,HY-26,118,sk[0],sk[1],sk[2]),[ng,nu]=lin(0,-244,0,-204,sk[2],sk[1]),[rg,ru]=lin(-60,HY-80,60,HY+40,hr[0],hr[1],hr[2]),[bg,bu]=rad(0,0,17,[CORAL,.5],[CORAL,0]);
+ const FACE=`M-60 ${HY-22}Q-60 ${HY-76} 0 ${HY-76}T60 ${HY-22}Q62 ${HY+18} 42 ${HY+42}Q22 ${HY+64} 0 ${HY+65}Q-22 ${HY+64}-42 ${HY+42}Q-62 ${HY+18}-60 ${HY-22}z`;
+ const ear=x=>`<ellipse cx="${x-ex*.5}" cy="${HY+2+ey*.3}" rx="11" ry="16" fill="${sk[1]}"/><path d="M${x-ex*.5-4} ${HY-4}q8 2 5 12" stroke="${sk[2]}" stroke-width="3" fill="none" stroke-linecap="round"/>`;
+ const op=bl*(wide?1.14:1)*(smile>.75&&!wide?.86:1),lady=who==='aoife';
+ const eye=x=>{const cx=x+ex,cy=HY-3+ey,id=uid(),w=13,h=14*op;if(op<.2)return`<path d="M${cx-13} ${cy}q13 8 26 0" stroke="${hr[2]}" stroke-width="4" fill="none" stroke-linecap="round"/>`;
+  const E=`M${cx-w} ${cy+2}Q${cx-w+2} ${cy-h} ${cx} ${cy-h}T${cx+w} ${cy+2}Q${cx+w-3} ${cy+h*.8} ${cx} ${cy+h*.8}T${cx-w} ${cy+2}z`,ix=cx+lx*4.500,iy=cy+ly*4,sd=x<0?-1:1;
+  return`<clipPath id="${id}"><path d="${E}"/></clipPath><path d="${E}" fill="#fffdf9"/><g clip-path="url(#${id})"><circle cx="${ix}" cy="${iy}" r="9.200" fill="${c.iris}"/><circle cx="${ix}" cy="${iy}" r="5.200" fill="#1b1210"/><circle cx="${ix+3.200}" cy="${iy-3.600}" r="2.900" fill="#fff"/><circle cx="${ix-3}" cy="${iy+3.500}" r="1.500" fill="#fff" opacity=".7"/><path d="M${cx-15} ${cy-h-3}h30v7q-15-5-30 0z" fill="${sk[2]}" opacity=".45"/></g><path d="M${cx-w-1} ${cy+2}Q${cx-w+2} ${cy-h-1} ${cx} ${cy-h-1}T${cx+w+1} ${cy+2}" stroke="${lady?'#1f0f0d':hr[2]}" stroke-width="${lady?4.200:3.200}" fill="none" stroke-linecap="round"/>${lady?`<path d="M${cx+sd*12} ${cy-4}q${sd*5}-2 ${sd*8}-8M${cx+sd*9} ${cy-10}q${sd*4}-3 ${sd*5}-9" stroke="#1f0f0d" stroke-width="3" fill="none" stroke-linecap="round"/>`:''}`};
+ const browf=x=>{const sd=x<0?-1:1,by=HY-29+ey*.9-brow*9,inn=x-sd*15+ex*1.1,ou=x+sd*17+ex*1.1,w=lady?5.500:8.500;return`<path d="M${inn} ${by+angry*7}Q${x+ex*1.1} ${by-8-angry*1} ${ou} ${by+3-angry*6}" stroke="${hr[1]}" stroke-width="${w}" fill="none" stroke-linecap="round"/>`};
+ const mx=ex*1.1,my=HY+38+ey*.9,k=smile*11,W=17+Math.max(0,smile)*5;let mouth;
+ if(open>.06){const h=6+open*21,id=uid(),M=`M${mx-W} ${my-k*.35}Q${mx} ${my+(smile>=0?2:-7)} ${mx+W} ${my-k*.35}Q${mx+W*.8} ${my+h} ${mx} ${my+h}T${mx-W} ${my-k*.35}z`;
+  mouth=`<clipPath id="${id}"><path d="${M}"/></clipPath><path d="${M}" fill="#5e1720"/><g clip-path="url(#${id})"><ellipse cx="${mx}" cy="${my+h+3}" rx="13" ry="${4+open*7}" fill="#e8666a"/><rect x="${mx-W}" y="${my-9}" width="${W*2}" height="${11+open*3}" rx="4" fill="#fff"/></g>${lady?`<path d="${M}" fill="none" stroke="#b03a3a" stroke-width="3" stroke-linejoin="round"/>`:''}`}
+ else mouth=`<path d="M${mx-W} ${my-k*.4}Q${mx} ${my+k} ${mx+W} ${my-k*.4}" fill="none" stroke="${lady?'#a83a3a':'#7c3527'}" stroke-width="4.200" stroke-linecap="round"/>`;
+ const nose=`<path d="M${ex*1.5-4} ${HY+18+ey}q5 7 12 1" stroke="${sk[2]}" stroke-width="4" fill="none" stroke-linecap="round"/><ellipse cx="${ex*1.5}" cy="${HY+9+ey}" rx="4" ry="6" fill="#fff" opacity=".22"/>`;
+ const blush=[-37,37].map(x=>`<g transform="translate(${x+ex*.7} ${HY+23+ey*.7})"><circle r="17" fill="${bu}"/></g>`).join('');
+ let back='',hair='',mid='';const sw=Math.sin(T*2.3)*3;
+ if(lady){back=`<path d="M-60 ${HY-40}Q-88 ${HY+10}-78 ${HY+60}Q-94 ${HY+100}-${70-sw} ${HY+134}Q-40 ${HY+150} 0 ${HY+128}Q40 ${HY+150} ${70+sw} ${HY+134}Q94 ${HY+100} 78 ${HY+60}Q88 ${HY+10} 60 ${HY-40}z" fill="${hr[2]}"/><path d="M-74 ${HY+30}Q-70 ${HY+80}-60 ${HY+126}M74 ${HY+30}Q70 ${HY+80} 60 ${HY+126}" stroke="${hr[1]}" stroke-width="9" fill="none" stroke-linecap="round" opacity=".8"/>`;
+  hair=`<path d="M-8 ${HY-60}Q-34 ${HY-40}-50 ${HY-6}Q-56 ${HY+24}-64 ${HY+52}Q-88 ${HY+20}-72 ${HY-42}Q-54 ${HY-102} 4 ${HY-100}Q62 ${HY-100} 74 ${HY-40}Q86 ${HY+20} 66 ${HY+54}Q60 ${HY+20} 54 ${HY-12}Q36 ${HY-32} 22 ${HY-62}Q8 ${HY-52}-8 ${HY-60}z" fill="${ru}"/><path d="M-52 ${HY-46}Q-34 ${HY-86} 8 ${HY-90}M-60 ${HY-14}Q-56 ${HY-44}-38 ${HY-62}M40 ${HY-76}Q60 ${HY-62} 64 ${HY-24}" stroke="${hr[0]}" stroke-width="4" fill="none" stroke-linecap="round" opacity=".75"/>`}
+ if(who==='dara'){mid=`<path d="M-60 ${HY-12}Q-50 ${HY+14}-34 ${HY+20}Q-14 ${HY+22} ${mx} ${HY+27+ey*.8}Q14 ${HY+22} 34 ${HY+20}Q50 ${HY+14} 60 ${HY-12}Q66 ${HY+30} 44 ${HY+54}Q24 ${HY+80} 0 ${HY+81}Q-24 ${HY+80}-44 ${HY+54}Q-66 ${HY+30}-60 ${HY-12}z" fill="${ru}"/><g stroke="${hr[0]}" stroke-width="2.800" fill="none" stroke-linecap="round" opacity=".6"><path d="M-46 ${HY+36}q4 14 14 22M-30 ${HY+56}q6 10 14 13M46 ${HY+36}q-4 14-14 22M28 ${HY+58}q-6 8-12 11M-50 ${HY+20}q0 6 2 10"/></g><ellipse cx="${mx}" cy="${my+2+open*7}" rx="${W+6}" ry="${11+open*11}" fill="${sk[1]}" opacity="${open>.06?0:.0}"/>`;
+  const [cg,cu]=lin(-50,HY-90,50,HY-30,'#efff9a','#d3f74f','#a4cc2c');
+  hair=cg+`<path d="M-62 ${HY-30}q-2 14 2 24l10-6-2-18zM62 ${HY-30}q2 14-2 24l-10-6 2-18z" fill="${hr[1]}"/><path d="M-66 ${HY-32}Q-68 ${HY-98} 0 ${HY-100}T66 ${HY-32}Q0 ${HY-54}-66 ${HY-32}z" fill="${cu}"/><path d="M${-22+ex} ${HY-94}Q${-34+ex} ${HY-70}-30 ${HY-44}M${22+ex} ${HY-94}Q${34+ex} ${HY-70} 30 ${HY-44}" stroke="#8fb322" stroke-width="2.500" fill="none" opacity=".6"/><path d="M-66 ${HY-34}Q0 ${HY-60} 66 ${HY-34}Q${74+ex} ${HY-22} ${58+ex*1.6} ${HY-23}Q${ex} ${HY-44} ${-58+ex*1.6} ${HY-23}Q${-74+ex} ${HY-22}-66 ${HY-34}z" fill="#b4db36"/><circle cx="${ex*.6}" cy="${HY-100}" r="6" fill="#b4db36"/><g transform="translate(${ex*1.2} ${HY-70})"><circle r="13" fill="${INK}"/><path d="M-6-2q6-5 12 0M0-4v10" stroke="${LIME}" stroke-width="2.600" fill="none" stroke-linecap="round"/></g>`}
+ if(who==='rival'){hair=`<path d="M-62 ${HY-2}Q-74 ${HY-60}-44 ${HY-84}Q-10 ${HY-110} 36 ${HY-92}Q72 ${HY-78} 62 ${HY-2}Q54 ${HY-20} 50 ${HY-40}Q10 ${HY-34}-28 ${HY-58}Q-50 ${HY-40}-54 ${HY-20}z" fill="${ru}"/><path d="M-26 ${HY-66}Q10 ${HY-92} 48 ${HY-72}M-20 ${HY-76}Q8 ${HY-98} 34 ${HY-88}" stroke="${hr[0]}" stroke-width="4" fill="none" stroke-linecap="round" opacity=".7"/>`}
+ const tash=who==='rival'?`<path d="M${mx-28} ${my-5}Q${mx-14} ${my-18} ${mx} ${my-10}Q${mx+14} ${my-18} ${mx+28} ${my-5}Q${mx+14} ${my} ${mx} ${my-4}Q${mx-14} ${my} ${mx-28} ${my-5}z" fill="${hr[1]}"/>`:'';
+ const neck=ng+`<path d="M-23 ${HY+44}H23V${-206+br}Q0 ${-184+br}-23 ${-206+br}z" fill="${nu}"/>`;
+ const headTop=hg+rg+bg+(lady||who==='rival'?ear(-60)+ear(60):ear(-61)+ear(61))+`<path d="${FACE}" fill="${hu}"/>`+blush+mid+eye(-25)+eye(25)+browf(-25)+browf(25)+nose+mouth+tash+hair;
+ const rot=`rotate(${f1(tilt)} 0 ${HY+60})`,scarf=o.scarf?(()=>{const [g,u]=lin(-50,-236,50,-180,'#8f8fff','#5757ff','#3a3acb');return g+`<path d="M18 ${-206+br}q22 40 ${16+sw} 104l-30 4q2-60-14-100z" fill="${u}"/><path d="M${16+sw} ${-99+br}l-1 13m9-14v13m9-15v13" stroke="#5757ff" stroke-width="4"/><path d="M-46 ${-232+br}Q0 ${-206+br} 46 ${-232+br}Q58 ${-206+br} 44 ${-192+br}Q0 ${-166+br}-44 ${-192+br}Q-58 ${-206+br}-46 ${-232+br}z" fill="${u}"/><path d="M-40 ${-212+br}Q0 ${-186+br} 42 ${-212+br}" stroke="#a9a9ff" stroke-width="3" fill="none" opacity=".7"/>`})():'';
+ const shadow=o.noShadow?'':`<ellipse cx="6" cy="${HIP-bob}" rx="104" ry="13" fill="#0b0b22" opacity=".2"/>`;
+ return `<g transform="translate(${f1(o.x)} ${f1(y)}) scale(${s})">${shadow}${legs}<g transform="rotate(${f1(lean)})"><g transform="${rot}">${back}</g>${o.frontL?'':armL}${neck}${torso}<g transform="${rot}"><path d="M-30 ${HY+58}Q0 ${HY+86} 30 ${HY+58}L22 ${HY+72}Q0 ${HY+96}-22 ${HY+72}z" fill="${sk[2]}" opacity=".5"/>${headTop}</g>${scarf}${o.frontL?armL:''}${armR}</g></g>`}
+// Tola's assistant: a glossy lime orb with a dark visor and headset
+function bot(t,o){const{x,y,s=1,look=[0,0],open=0,wave=0,happy=0}=o,b=Math.sin(t*2.2)*11,[lx,ly]=look,bl=((t+1)%3.7)<.13?.12:1;
+ const [g,u]=rad(-46,-60,220,'#f6ffc9','#d8ff52','#a5cf1f','#7fa50f'),[vg,vu]=lin(-70,-60,60,70,'#34363f','#17181d','#0c0d10'),[cg,cu]=lin(0,-40,0,46,'#ff9c89','#ff735c','#cf4a3a'),[gl,gu]=rad(0,0,250,[LIME,.42],[LIME,.12],[LIME,0]);
+ const h=(sx,a,open)=>{const hx=sx*(open?168:150),hy=open?-62+Math.sin(t*10)*16:66+Math.sin(t*2.2+sx)*7;return`<g transform="translate(${hx} ${hy}) rotate(${open?sx*(12+Math.sin(t*10)*14):sx*24})"><ellipse rx="21" ry="27" fill="${u}"/><ellipse cx="-6" cy="-10" rx="7" ry="9" fill="#fff" opacity=".45"/></g>`};
+ const eye=q=>happy?`<path d="M${q-15+lx*10} ${-8+ly*7}q15-24 30 0" fill="none" stroke="${LIME}" stroke-width="8" stroke-linecap="round"/>`:`<rect x="${q-9+lx*10}" y="${-16-16*bl+ly*7}" width="18" height="${32*bl}" rx="9" fill="${LIME}"/>`;
+ let mo='';if(open>.05)for(let i=-3;i<=3;i++){const v=5+open*24*Math.abs(Math.sin(t*13+i*1.9))*(1-Math.abs(i)*.17);mo+=`<rect x="${lx*10+i*10-3}" y="${32-v/2+ly*5}" width="6" height="${f1(v)}" rx="3" fill="${LIME}"/>`}else mo=`<path d="M${lx*10-17} ${27+ly*5}q17 16 34 0" fill="none" stroke="${LIME}" stroke-width="6" stroke-linecap="round"/>`;
+ return gl+(o.shadow?`<ellipse cx="${x}" cy="${o.shadow}" rx="${(96+b*1.5)*s}" ry="${12*s}" fill="#0b0b22" opacity=".26"/>`:'')+`<g transform="translate(${x} ${f1(y+b)}) scale(${s}) rotate(${f1(Math.sin(t*1.6)*3)})">${g}${vg}${cg}${o.glow===0?'':`<circle r="250" fill="${gu}"/>`}${h(-1,0,0)}${h(1,0,wave)}
+ <circle r="128" fill="${u}"/><path d="M-104-46A114 114 0 0 1-20-112" stroke="#fff" stroke-width="13" fill="none" stroke-linecap="round" opacity=".75"/><circle cx="6" cy="-114" r="6" fill="#fff" opacity=".75"/><path d="M-70 98A120 120 0 0 0 98 70" stroke="#f3ffbe" stroke-width="6" fill="none" stroke-linecap="round" opacity=".5"/>
+ <rect x="-88" y="-60" width="176" height="122" rx="58" fill="${vu}"/><path d="M-66-34Q-56-50-34-52H20" stroke="#fff" stroke-width="6" fill="none" stroke-linecap="round" opacity=".18"/>${eye(-34)}${eye(34)}${mo}
+ <path d="M-134-8a134 134 0 0 1 268 0" fill="none" stroke="#23242b" stroke-width="16"/><path d="M-128-34a134 134 0 0 1 70-86" fill="none" stroke="#6a6c78" stroke-width="4" stroke-linecap="round"/>
+ <rect x="-157" y="-38" width="42" height="84" rx="21" fill="${cu}"/><rect x="115" y="-38" width="42" height="84" rx="21" fill="${cu}"/><path d="M-148-20v30" stroke="#ffc9be" stroke-width="5" stroke-linecap="round" opacity=".8"/>
+ <path d="M-136 44q4 52 68 56" fill="none" stroke="#23242b" stroke-width="7" stroke-linecap="round"/><rect x="-74" y="90" width="28" height="19" rx="9" fill="#23242b"/></g>`}
+const TEL='M6.6 10.8c1.4 2.800 3.800 5.100 6.600 6.600l2.200-2.200c.3-.3.7-.4 1-.2 1.100.4 2.300.6 3.600.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1C10.600 21 3 13.400 3 4c0-.6.4-1 1-1h3.500c.6 0 1 .4 1 1 0 1.300.2 2.500.6 3.600.1.300 0 .700-.2 1z';
+const mobile=(scr=LIME,r=0,icon=0,sc=1)=>icon===3?`<g transform="rotate(${r}) scale(${sc})"><rect x="-27" y="-54" width="54" height="106" rx="12" fill="#2b2d38"/><path d="M-15-54h30q12 0 12 12v20L-27 30v-72q0-12 12-12z" fill="#fff" opacity=".08"/><rect x="-20" y="-47" width="24" height="26" rx="8" fill="#15161c"/><circle cx="-13" cy="-39" r="4.500" fill="#5c6278"/><circle cx="-3" cy="-30" r="4.500" fill="#5c6278"/></g>`:`<g transform="rotate(${r}) scale(${sc})"><rect x="-27" y="-54" width="54" height="106" rx="12" fill="#1c1d24"/><rect x="-27" y="-54" width="5" height="106" rx="2" fill="#5a5c68"/><rect x="-21" y="-48" width="43" height="94" rx="8" fill="${scr}"/><path d="M-21-48h43l-43 60z" fill="#fff" opacity=".22"/><rect x="-7" y="-45" width="14" height="4" rx="2" fill="#1c1d24"/>${icon?`<g transform="rotate(${icon===2?135:0}) scale(1.35) translate(-12 -12)"><path d="${TEL}" fill="${INK}"/></g>`:''}</g>`;
+const wrench=(()=>`<g transform="rotate(38)"><rect x="-9" y="-24" width="18" height="142" rx="9" fill="#aeb4c6"/><rect x="-9" y="-24" width="6" height="142" rx="3" fill="#e6e9f3"/><rect x="-9" y="52" width="18" height="66" rx="9" fill="${CORAL}"/><path d="M-29-68l17 4v24h24v-24l17-4q12 52-29 58-41-6-29-58z" fill="#c4c9d8"/><path d="M-29-68l5 1q-8 38 10 50-25-10-15-51z" fill="#eef0f7"/></g>`)();
